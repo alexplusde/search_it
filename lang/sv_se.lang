@@ -6,6 +6,9 @@ search_it_readme = Readme
 search_it_info = Sök-AddOn
 search_it_infotext = Sök-AddOn
 search_it_reindex = Search it: reindex
+search_it_reindex_maintenance = Hoppades över: underhållsläget blockerar webbplatsen.
+search_it_reindex_busy = Hoppades över: en annan process indexerar webbadresserna just nu.
+search_it_reindex_unavailable = Avbrutet: webbplatsen svarar inte eller är inte tillgänglig.
 
 search_it_settings_mode = Index and sökläge
 search_it_settings_result = Sökresultat

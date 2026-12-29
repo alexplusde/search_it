@@ -227,3 +227,13 @@ Wenn `dont_use_socket` aktiv ist, haben die Einstellungen für HTTP Auth und Ind
 ## Indexierung hinter einem Proxy (socket_proxy)
 
 Ist in der `config.yml` ein `socket_proxy` gesetzt, gehen auch die Abrufe der eigenen Seiten über den Proxy. Erreicht der Proxy den eigenen Host nicht (z.B. `localhost` in der lokalen Entwicklung), trägt man den Hostnamen in den Einstellungen unter „Verbindungsoptionen“ im Feld „Hostnamen“ ein, z.B. `localhost,127.0.0.1`. Diese Hosts ruft Search it dann direkt ab, alle anderen Verbindungen von REDAXO (Installer usw.) laufen weiter über den Proxy.
+
+## Automatische Indexierung der URLs aus dem URL-Addon
+
+Schreibt das URL-Addon URLs neu, gleicht Search it den Index am Ende der folgenden Backend-Aufrufe ab: gelöschte URLs werden entfernt, neue und geänderte per HTTP von der eigenen Website abgerufen. Damit diese Abrufe die Website nicht blockieren, gilt:
+
+- Es läuft immer nur ein Abgleich, parallele Backend-Aufrufe überspringen ihn.
+- Ein Backend-Aufruf indexiert höchstens 50 URLs und beginnt nach 10 Sekunden keine weitere, der nächste Backend-Aufruf macht weiter. Viele neue URLs indexiert schneller der Cronjob „Search it: Reindexieren“ mit der Aktion „URLs aus URL Addon neu-indexieren“, er hat keine Obergrenze.
+- Antwortet die Website nicht (Verbindungsfehler, Zeitüberschreitung) oder meldet sie sich als nicht verfügbar (HTTP 429, 502, 503, 504), endet der Abgleich sofort. Der nächste Versuch folgt nach 5 Minuten, bei weiteren Fehlern nach bis zu einer Stunde.
+- Solange das Addon `maintenance` das Frontend sperrt, ruht der Abgleich und läuft danach von selbst weiter.
+- URLs, die sich nicht indexieren lassen (z.B. HTTP 404), werden übersprungen, bis das URL-Addon sie neu schreibt, sonst für einen Tag.

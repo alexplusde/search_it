@@ -6,6 +6,9 @@ search_it_readme = Léame
 search_it_info = Buscar complemento
 search_it_infotext = Buscar complemento
 search_it_reindex = Búscalo: Reindex
+search_it_reindex_maintenance = Omitido: el modo de mantenimiento bloquea el sitio web.
+search_it_reindex_busy = Omitido: otro proceso está indexando las URL en este momento.
+search_it_reindex_unavailable = Cancelado: el sitio web no responde o indica que no está disponible.
 
 search_it_settings_mode = Índice y modo de búsqueda
 search_it_settings_result = Resultados de la búsqueda

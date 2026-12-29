@@ -4,6 +4,7 @@ use FriendsOfRedaxo\SearchIt\SearchIt;
 use FriendsOfRedaxo\SearchIt\Cronjob\Reindex;
 use FriendsOfRedaxo\SearchIt\Cronjob\ClearCache;
 use FriendsOfRedaxo\SearchIt\EventHandler;
+use FriendsOfRedaxo\SearchIt\Index\UrlIndexer;
 use FriendsOfRedaxo\SearchIt\Plaintext\PlaintextConverter;
 use FriendsOfRedaxo\SearchIt\Search\Highlighter;
 
@@ -78,22 +79,15 @@ if (rex_request('search_it_build_index', 'string', '') != '') {
 
 if (rex_addon::get('search_it')->getConfig('index_url_addon') == true) {
     // automatic indexing of url addon urls: set trigger
-    rex_extension::register('URL_TABLE_UPDATED', function () {
-        rex_config::set('search_it', 'update_urls', true);
+    rex_extension::register('URL_TABLE_UPDATED', static function () {
+        UrlIndexer::request();
     });
 
     // automatic indexing of url addon urls: only set if current page is not indexing page to avoid cascading index actions
     if (rex_request('search_it_build_index', 'string', '') == '') {
-        // automatic indexing of url addon urls: set trigger
-        rex_extension::register('RESPONSE_SHUTDOWN', function () {
-            if (rex_config::has('search_it', 'update_urls') && rex::isBackend()) {
-                $search_it = new SearchIt();
-                $search_it->unindexDeletedURLs();
-                $search_it->indexNewURLs();
-                $search_it->indexUpdatedURLs();
-                $search_it->deleteCache();
-                rex_config::remove('search_it', 'update_urls');
-            }
+        // limited in time and number of URLs, never in parallel, continues with the next backend request
+        rex_extension::register('RESPONSE_SHUTDOWN', static function () {
+            UrlIndexer::runRequested();
         });
     }
 }

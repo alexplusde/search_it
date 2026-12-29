@@ -2,7 +2,7 @@
 
 namespace FriendsOfRedaxo\SearchIt\Cronjob;
 
-use FriendsOfRedaxo\SearchIt\Helper\UrlAddon;
+use FriendsOfRedaxo\SearchIt\Index\UrlIndexer;
 use FriendsOfRedaxo\SearchIt\SearchIt;
 use rex;
 use rex_addon;
@@ -17,6 +17,20 @@ class Reindex extends rex_cronjob
         if (rex_addon::get('search_it')->isAvailable()) {
             $search_it = new SearchIt();
             $includeColumns = is_array(rex_addon::get('search_it')->getConfig('include')) ? rex_addon::get('search_it')->getConfig('include') : [];
+
+            // Pages are fetched from the website. While the maintenance addon blocks the frontend, the entries would get
+            // lost and a complete rebuild would replace the index with an empty one.
+            $articlesByHttp = !rex_addon::get('search_it')->getConfig('dont_use_socket');
+            $needsWebsite = match ((int) $this->getParam('action')) {
+                2 => false,
+                3 => $articlesByHttp,
+                4 => true,
+                default => $articlesByHttp || rex_addon::get('search_it')->getConfig('index_url_addon'),
+            };
+            if ($needsWebsite && UrlIndexer::isMaintenanceActive()) {
+                $this->setMessage(rex_i18n::msg('search_it_reindex_maintenance'));
+                return true;
+            }
 
             switch ($this->getParam('action')) {
                 case 2:
@@ -42,11 +56,13 @@ class Reindex extends rex_cronjob
                     break;
 
                 case 4:
-                    if (rex_addon::get('search_it')->getConfig('index_url_addon') && UrlAddon::isAvailable()) {
-                        $search_it->unindexDeletedURLs();
-                        $search_it->indexNewURLs();
-                        $search_it->indexUpdatedURLs();
-                        $search_it->deleteCache();
+                    $result = UrlIndexer::run();
+                    if ($result === UrlIndexer::BUSY) {
+                        $this->setMessage(rex_i18n::msg('search_it_reindex_busy'));
+                    }
+                    if ($result === UrlIndexer::UNAVAILABLE) {
+                        $this->setMessage(rex_i18n::msg('search_it_reindex_unavailable'));
+                        return false;
                     }
                     break;
 
