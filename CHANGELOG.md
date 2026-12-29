@@ -1,5 +1,12 @@
 # Changelog
 
+## Unveröffentlicht
+- Fix: Die automatische Indexierung der URL-Addon-URLs konnte die ganze Website lahmlegen. Nach einer Änderung an den URLs rief jeder Backend-Aufruf alle fehlenden Seiten der eigenen Website ab. Antwortete sie nicht oder mit einem Fehler (z. B. im Wartungsmodus), begann jeder weitere Aufruf von vorn, bis alle PHP-Prozesse belegt waren und aufeinander warteten. Der Abgleich läuft jetzt nur noch einmal gleichzeitig, indexiert je Backend-Aufruf höchstens 50 URLs in rund 10 Sekunden und macht beim nächsten Aufruf weiter. Antwortet die Website nicht, endet er sofort und beginnt frühestens nach 5 Minuten wieder, bei weiteren Fehlern nach bis zu einer Stunde. Solange das Addon `maintenance` das Frontend sperrt, ruht er. URLs, die sich nicht indexieren lassen (z. B. HTTP 404), werden bis zur nächsten Änderung, höchstens einen Tag lang, übersprungen.
+- Fix: Das Timeout beim Abruf der eigenen Seiten (15 Sekunden, beim automatischen Abgleich 10 Sekunden) wirkt jetzt auch, wenn die Website die Verbindung annimmt, aber nicht antwortet. Bisher wartete die Indexierung von Artikeln und URLs dann unbegrenzt.
+- Fix: Ist die Website beim Indexieren einer URL nicht erreichbar, bleibt der bisherige Index-Eintrag erhalten. Bisher wurde er gelöscht oder durch einen leeren Eintrag ersetzt, der als indexiert galt.
+- Cronjob „Reindexieren“: Aktionen, die Seiten der Website abrufen, werden übersprungen, solange das Addon `maintenance` das Frontend sperrt. Der komplette Neuaufbau ersetzte den Index sonst durch einen leeren.
+- Neu: `UrlIndexer::run()` gleicht den Index mit den URLs des URL-Addons ab, `SearchIt::isServerUnavailable()` und `SearchIt::setRequestTimeout()` ergänzen `indexURL()`.
+
 ## Version 7.4.0 (2026-11-30)
 - Neu: Einstellung „Verbindungsoptionen → Hostnamen“ (`proxy_ignore`). Für die dort eingetragenen Hostnamen (kommagetrennt, z. B. `localhost,127.0.0.1`) ignoriert Search it beim Indexieren den in der `config.yml` gesetzten `socket_proxy` und ruft die Seiten direkt ab. Hilfreich bei lokaler Entwicklung hinter einem Pflicht-Proxy. Die Einstellung ist standardmäßig leer, ohne Eintrag ändert sich nichts. thx @KuehhornIT (#491)
 - Verständlichere Meldung nach dem kompletten Neuaufbau, wenn einzelne Seiten nicht indexiert werden konnten (z. B. HTTP 404): Statt „Fehler bei der Indexierung“ weist die Meldung darauf hin, dass der Index bis auf diese Seiten aufgebaut wurde.

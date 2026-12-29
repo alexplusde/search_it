@@ -118,6 +118,8 @@ class SearchIt
     private int $mysqlInsertChunkSize = 100;
     private ?string $indexTable = null;
     private int $maxSearchTerms = 10;
+    private ?int $requestTimeout = null;
+    private bool $serverUnavailable = false;
 
     private SearchCache $searchCache;
     private KeywordStore $keywordStore;
@@ -643,18 +645,20 @@ class SearchIt
         $return = [];
         $keywords = [];
         $scanurl = '';
+        $this->serverUnavailable = false;
 
-        $delete = rex_sql::factory();
-        $where = ['ftable' => $this->urlAddOnTableName, 'fid' => $url_hash];
-
-        // delete old
-        $delete->setTable($this->getIndexTable());
-        $delete->setWhere($where);
-        $delete->delete();
+        // the old entry stays if the server does not answer at all, see isServerUnavailable()
+        $deleteOld = function () use ($url_hash): void {
+            $delete = rex_sql::factory();
+            $delete->setTable($this->getIndexTable());
+            $delete->setWhere(['ftable' => $this->urlAddOnTableName, 'fid' => $url_hash]);
+            $delete->delete();
+        };
 
         // index article
         $article = rex_article::get($article_id, $clang_id);
         if (is_null($article)) {
+            $deleteOld();
             $return[$clang_id] = self::ART_IDNOTFOUND;
         } else if (is_object($article) and ($article->isOnline() or rex_addon::get('search_it')->getConfig('indexoffline'))) {
             try {
@@ -690,6 +694,7 @@ class SearchIt
                 // Check if URL uses a valid HTTP/HTTPS scheme before attempting socket connection
                 if (!$this->isValidHttpScheme($scanurl)) {
                     Logger::logUrl('info', 'Search_it: Skipping indexing of URL with non-HTTP scheme: ' . $scanurl);
+                    $deleteOld();
                     $return[$clang_id] = self::URL_EXCLUDED;
                     return $return;
                 }
@@ -747,14 +752,19 @@ class SearchIt
                     } else {
                         Logger::logUrl('Warning', rex_i18n::msg('search_it_generate_article_http_error') . ' ' . $scanurl . PHP_EOL . $response_text);
                         $return[$clang_id] = self::URL_NOTOK;
+                        $this->serverUnavailable = in_array((int) $response->getStatusCode(), [0, 429, 502, 503, 504], true);
+                    }
+                    if (!$this->serverUnavailable) {
+                        $deleteOld();
                     }
                     return $return;
                 }
 
             } catch (rex_socket_exception $e) {
-                $articleText = '';
                 Logger::logUrl('error', rex_i18n::msg('search_it_generate_article_socket_error') . ' ' . $scanurl . PHP_EOL . $e->getMessage());
                 $return[$clang_id] = self::URL_ERROR;
+                $this->serverUnavailable = true;
+                return $return;
             }
 
             // regex time
@@ -803,6 +813,7 @@ class SearchIt
             }
 
             $articleData['teaser'] = $this->getTeaserText($plaintext);
+            $deleteOld();
             $insert->setTable($this->getIndexTable());
             $insert->setValues($articleData);
             $insert->insert();
@@ -814,9 +825,29 @@ class SearchIt
             $return[$clang_id] = self::URL_GENERATED;
 
             $this->storeKeywords($keywords, false);
+        } else {
+            $deleteOld();
         }
 
         return $return;
+    }
+
+    /**
+     * True if the last call of indexURL() failed because the server did not answer (connection error, timeout) or
+     * reported itself unavailable (HTTP 429, 502, 503, 504). Other pages will most likely fail too, trying again
+     * later makes sense. The previous index entry of the URL is kept in this case.
+     */
+    public function isServerUnavailable(): bool
+    {
+        return $this->serverUnavailable;
+    }
+
+    /**
+     * Limits the requests for indexing articles and URLs, null for the default of rex_socket (15 seconds).
+     */
+    public function setRequestTimeout(?int $seconds): void
+    {
+        $this->requestTimeout = $seconds;
     }
 
     /**
@@ -2785,6 +2816,6 @@ class SearchIt
 
     private function prepareSocket(string $scanurl)
     {
-        return SocketHelper::prepareSocket($scanurl);
+        return SocketHelper::prepareSocket($scanurl, $this->requestTimeout);
     }
 }

@@ -66,13 +66,19 @@ class SocketHelper
      *
      * Hosts listed in the proxy_ignore setting are connected directly
      * (bypassing the global socket_proxy setting); everything else uses the
-     * regular core socket, which applies the global socket_proxy config.
+     * global socket_proxy config like the regular core socket.
+     *
+     * @param int|null $timeout seconds, null for the default of rex_socket (15 seconds)
      */
-    public static function prepareSocket(string $scanurl): rex_socket
+    public static function prepareSocket(string $scanurl, ?int $timeout = null): rex_socket
     {
-        $socket = self::isProxyIgnored($scanurl)
-            ? DirectSocket::factoryURL($scanurl)
-            : rex_socket::factoryURL($scanurl);
+        $proxy = rex::getProperty('socket_proxy');
+        $socket = $proxy && !self::isProxyIgnored($scanurl)
+            ? ProxySocket::factoryUrl($proxy)->setDestinationUrl($scanurl)
+            : DirectSocket::factoryUrl($scanurl);
+        if ($timeout !== null) {
+            $socket->setTimeout($timeout);
+        }
         if (rex_version::compare(rex::getVersion(), '5.13', '>=')) {
             $socket->setOptions([
                 'ssl' => [

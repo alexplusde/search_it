@@ -5,13 +5,12 @@ namespace FriendsOfRedaxo\SearchIt\Helper;
 use rex_socket;
 
 /**
- * Direct-connection socket: bypasses the global socket_proxy setting from config.yml.
+ * Socket for indexing requests without a proxy.
  *
- * This class is intentionally empty. rex_socket::factory() only applies the
- * global socket_proxy when static::class === rex_socket::class; for any
- * subclass the proxy is skipped, which is exactly what we want for the
- * destinations listed in the addon's proxy_ignore setting.
+ * rex_socket::factory() only applies the global socket_proxy when static::class === rex_socket::class; for any
+ * subclass, factoryURL() returns a direct connection without affecting the global setting for other consumers.
  */
 class DirectSocket extends rex_socket
 {
+    use EffectiveTimeout;
 }

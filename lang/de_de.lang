@@ -6,6 +6,9 @@ search_it_readme = Readme
 search_it_info = Such-AddOn
 search_it_infotext = Such-AddOn
 search_it_reindex = Search it: Reindexieren
+search_it_reindex_maintenance = Übersprungen: Das Frontend ist durch den Wartungsmodus gesperrt.
+search_it_reindex_busy = Übersprungen: Die URLs werden gerade von einem anderen Aufruf indexiert.
+search_it_reindex_unavailable = Abgebrochen: Die Website antwortet nicht oder meldet sich als nicht verfügbar.
 
 search_it_settings_mode = Index und Suchmodus
 search_it_settings_index = Indexierung
